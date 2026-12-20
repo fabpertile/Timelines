@@ -1,9 +1,9 @@
-# OMF AAF Viewer
+# Timelines
 
 Views, plays and converts OMF 2.0 interchange files (for example from Adobe Premiere Pro) into
 AAF files that Nuendo and other DAWs can import. It is written in Rust with no runtime dependencies.
 
-* **OMF AAF Viewer.app** has two tabs:
+* **Timelines.app** has two tabs:
   * **Viewer and player** opens an OMF or AAF (Open file… or drop it on the window) and shows each
     track as a lane of clips with waveforms, fades and clip gain lines. It plays the audio with
     go to start, stop, play/pause, go to end and loop, mute and solo per track, and level meters.
@@ -36,18 +36,20 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
   * **Drop on the app icon**: drop OMF or AAF files on the app's icon in the Dock or in Finder
     (or use Open With). The app starts if needed; one file opens in the viewer, several go to
     Batch convert.
-* **`omf2aaf`**: the same converter on the command line, for scripts and batch jobs:
+* **`timelines`**: the same converter on the command line, for scripts and batch jobs:
 
   ```
-  omf2aaf edit.omf                      # writes edit.aaf next to it
-  omf2aaf -o ~/AAFs *.omf               # batch into a folder
-  omf2aaf --dump edit.omf               # list the tracks and clips without converting
-  omf2aaf --export-wav ~/WAV edit.omf   # one WAV per track (add --clips for one per clip, --bits 16|24|32)
-  omf2aaf --check edit.omf              # check that the audio is present, readable and long enough
-  omf2aaf --compare edit.omf edit.aaf   # clip-by-clip differences (exit status 1 if there are any)
+  timelines edit.omf                      # writes edit.aaf next to it
+  timelines -o ~/AAFs *.omf               # batch into a folder
+  timelines --dump edit.omf               # list the tracks and clips without converting
+  timelines --export-wav ~/WAV edit.omf   # one WAV per track (add --clips for one per clip, --bits 16|24|32)
+  timelines --check edit.omf              # check that the audio is present, readable and long enough
+  timelines --compare edit.omf edit.aaf   # clip-by-clip differences (exit status 1 if there are any)
   ```
 
-* **`omf2aaf` library crate**: `omf2aaf::convert_file(input, output)` for use from other Rust code.
+* **`timelines` library crate**: `timelines::convert_file(input, output)` for use from other Rust code.
+
+Timelines started from the OMF to AAF converter and viewer in simurf/omf2aaf (MIT licence).
 
 ## What carries over
 
@@ -74,8 +76,8 @@ On a Mac with [Rust](https://rustup.rs) and the Xcode command line tools:
 scripts/build-mac-app.sh
 ```
 
-That writes `dist/OMF AAF Viewer.app`, a universal (Apple Silicon and Intel) app, plus the
-`dist/omf2aaf` command line tool. With no signing details the app is signed ad hoc, not notarised,
+That writes `dist/Timelines.app`, a universal (Apple Silicon and Intel) app, plus the
+`dist/timelines` command line tool. With no signing details the app is signed ad hoc, not notarised,
 so the first time it is opened from a download macOS asks: right-click it and choose **Open**.
 
 To sign with a Developer ID certificate, set `MACOS_SIGN_IDENTITY` to the certificate's name (for

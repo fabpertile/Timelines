@@ -1,5 +1,5 @@
 [package]
-name = "omf2aaf"
+name = "timelines"
 description = "Convert OMF 2.0 interchange files (e.g. from Adobe Premiere) to AAF"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ license.workspace = true
 path = "src/lib.rs"
 
 [[bin]]
-name = "omf2aaf"
+name = "timelines"
 path = "src/main.rs"
 
 [dependencies]

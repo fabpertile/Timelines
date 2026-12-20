@@ -1,5 +1,5 @@
 """Dev-time helper: serialise template.aaf (from make_template.py) into the
-binary blob embedded by the Rust AAF writer (crates/omf2aaf/assets/template.bin).
+binary blob embedded by the Rust AAF writer (crates/timelines/assets/template.bin).
 
 Skips the parts the Rust writer generates itself: Header properties,
 IdentificationList, ContentStorage and the weak-reference table (which is

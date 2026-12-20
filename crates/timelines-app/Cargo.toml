@@ -1,16 +1,16 @@
 [package]
-name = "omf2aaf-app"
+name = "timelines-app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "OMF AAF Viewer: desktop app"
+description = "Timelines: desktop app"
 
 [[bin]]
-name = "omf2aaf-app"
+name = "timelines-app"
 path = "src/main.rs"
 
 [dependencies]
-omf2aaf = { path = "../omf2aaf" }
+timelines = { path = "../timelines" }
 eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 rfd = "0.18"
 cpal = "0.18"

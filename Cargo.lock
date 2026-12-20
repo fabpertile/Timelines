@@ -1725,27 +1725,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "omf2aaf"
-version = "0.9.0"
-dependencies = [
- "cfb",
- "uuid",
-]
-
-[[package]]
-name = "omf2aaf-app"
-version = "0.9.0"
-dependencies = [
- "block2 0.6.2",
- "cpal",
- "eframe",
- "objc2 0.6.5",
- "objc2-foundation 0.3.2",
- "omf2aaf",
- "rfd",
-]
-
-[[package]]
 name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2364,6 +2343,27 @@ dependencies = [
  "quick-error",
  "weezl",
  "zune-jpeg",
+]
+
+[[package]]
+name = "timelines"
+version = "0.9.0"
+dependencies = [
+ "cfb",
+ "uuid",
+]
+
+[[package]]
+name = "timelines-app"
+version = "0.9.0"
+dependencies = [
+ "block2 0.6.2",
+ "cpal",
+ "eframe",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+ "rfd",
+ "timelines",
 ]
 
 [[package]]

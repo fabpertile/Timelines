@@ -6,9 +6,9 @@ use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver};
 
 use eframe::egui::{self, RichText};
-use omf2aaf::check::{Comparison, MediaReport, Severity};
-use omf2aaf::export::{ExportOptions, ExportReport, Mode};
-use omf2aaf::session::Session;
+use timelines::check::{Comparison, MediaReport, Severity};
+use timelines::export::{ExportOptions, ExportReport, Mode};
+use timelines::session::Session;
 
 use crate::theme;
 
@@ -93,15 +93,15 @@ impl Tools {
         let o = ExportOptions { mode, bits: self.bits.unwrap_or(24) };
         self.spawn(ctx, "Exporting WAV files…", move || {
             // A subfolder named after the sequence keeps exports from different files apart.
-            let sub = dir.join(omf2aaf::export::safe_name(&s.name));
-            let r = omf2aaf::export::export(&s, &sub, &o).map_err(|e| e.to_string());
+            let sub = dir.join(timelines::export::safe_name(&s.name));
+            let r = timelines::export::export(&s, &sub, &o).map_err(|e| e.to_string());
             Done::Export(r, sub)
         });
     }
 
     fn media_check(&mut self, s: &Session, ctx: &egui::Context) {
         let s = s.clone();
-        self.spawn(ctx, "Checking audio files…", move || Done::Media(omf2aaf::check::media_check(&s, true)));
+        self.spawn(ctx, "Checking audio files…", move || Done::Media(timelines::check::media_check(&s, true)));
     }
 
     fn compare_with(&mut self, s: &Session, ctx: &egui::Context) {
@@ -109,7 +109,7 @@ impl Tools {
         let a = s.clone();
         let label = other.file_name().unwrap_or_default().to_string_lossy().to_string();
         self.spawn(ctx, "Comparing files…", move || {
-            Done::Compare(omf2aaf::open_session(&other).map(|b| (label, omf2aaf::check::compare(&a, &b, 0.001))).map_err(|e| e.to_string()))
+            Done::Compare(timelines::open_session(&other).map(|b| (label, timelines::check::compare(&a, &b, 0.001))).map_err(|e| e.to_string()))
         });
     }
 

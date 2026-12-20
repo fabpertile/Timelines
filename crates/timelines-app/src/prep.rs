@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use eframe::egui::{self, RichText};
-use omf2aaf::model::MobId;
-use omf2aaf::prepare::{self, Availability, NewTimecode, Options};
+use timelines::model::MobId;
+use timelines::prepare::{self, Availability, NewTimecode, Options};
 
 use crate::tc::{self, RATES};
 use crate::theme;

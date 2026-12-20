@@ -597,8 +597,8 @@ pub fn write(project: &Project, out: &Path) -> Result<(), Error> {
     }
 
     let ident = Obj::new(class::IDENTIFICATION)
-        .data(0x3c01, utf16z("omf2aaf"))
-        .data(0x3c02, utf16z("OMF AAF Viewer"))
+        .data(0x3c01, utf16z("timelines"))
+        .data(0x3c02, utf16z("Timelines"))
         .data(0x3c03, product_version())
         .data(0x3c04, utf16z(env!("CARGO_PKG_VERSION")))
         .data(0x3c05, auid_le("7a6f6d66-3261-4166-8f00-6f6d66326161").to_vec())

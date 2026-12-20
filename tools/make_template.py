@@ -2,7 +2,7 @@
 
 Uses pyaaf2 (MIT) to produce an AAF file with an empty ContentStorage but a
 Dictionary/MetaDictionary holding every definition the converter refers to.
-`dump_template.py` then serialises it into crates/omf2aaf/assets/template.bin.
+`dump_template.py` then serialises it into crates/timelines/assets/template.bin.
 Run:  python3 tools/make_template.py /tmp/template.aaf
 """
 import sys

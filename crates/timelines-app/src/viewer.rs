@@ -7,9 +7,9 @@ use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Key, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
-use omf2aaf::audio::Pcm;
-use omf2aaf::model::{Essence, Project};
-use omf2aaf::session::{self, Session};
+use timelines::audio::Pcm;
+use timelines::model::{Essence, Project};
+use timelines::session::{self, Session};
 
 use crate::player::{Mix, Player};
 use crate::tc::{self, RATES};
@@ -122,7 +122,7 @@ impl Viewer {
 
     pub fn open(&mut self, path: &Path, ctx: &egui::Context) {
         self.stop();
-        match omf2aaf::read_any(path) {
+        match timelines::read_any(path) {
             Ok(p) => {
                 self.comps = session::compositions(&p);
                 self.path = Some(path.to_path_buf());
@@ -195,7 +195,7 @@ impl Viewer {
                 let r = if let Some((_, p, k)) = cache.iter().find(|c| c.0 == key) {
                     Ok((p.clone(), k.clone()))
                 } else {
-                    omf2aaf::audio::load(&f).map_err(|e| e.to_string()).map(|p| {
+                    timelines::audio::load(&f).map_err(|e| e.to_string()).map(|p| {
                         let k = Arc::new(peaks_of(&p));
                         let p = Arc::new(p);
                         cache.push((key, p.clone(), k.clone()));
@@ -320,7 +320,7 @@ impl Viewer {
                 let st = p.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
                 names.contains(&n) || stems.contains(&st)
             }) {
-                f.essence = Essence::External { url: omf2aaf::omf::path_to_url(p) };
+                f.essence = Essence::External { url: timelines::omf::path_to_url(p) };
                 linked.push(i);
             }
         }
@@ -345,7 +345,7 @@ impl Viewer {
 
     fn convert(&mut self) {
         let Some(path) = self.path.clone() else { return };
-        let def = omf2aaf::default_output(&path);
+        let def = timelines::default_output(&path);
         let Some(out) = rfd::FileDialog::new()
             .set_directory(def.parent().unwrap_or(Path::new(".")))
             .set_file_name(def.file_name().unwrap_or_default().to_string_lossy())
@@ -354,7 +354,7 @@ impl Viewer {
         else {
             return;
         };
-        self.status = match omf2aaf::convert_file(&path, &out) {
+        self.status = match timelines::convert_file(&path, &out) {
             Ok(r) => format!(
                 "Saved {}: {} tracks, {} clips, {} fades, {} clip gains",
                 out.file_name().unwrap_or_default().to_string_lossy(),
@@ -395,7 +395,7 @@ impl Viewer {
         }
         if let Some(p) = &self.project {
             out += "\nStructure:\n";
-            out += &omf2aaf::describe(p);
+            out += &timelines::describe(p);
         }
         out
     }

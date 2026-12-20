@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: cargo test -p omf2aaf
+      - run: cargo test -p timelines
   mac:
     runs-on: macos-latest
     steps:
@@ -87,10 +87,10 @@ jobs:
           if [ -n "${SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$SIGNING_KEYCHAIN" || true; fi
       - uses: actions/upload-artifact@v7
         with:
-          name: OMF-AAF-Viewer-mac
+          name: Timelines-mac
           path: |
             dist/*.zip
-            dist/omf2aaf
+            dist/timelines
       - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3

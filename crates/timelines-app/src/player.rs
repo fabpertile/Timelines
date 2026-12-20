@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SizedSample};
-use omf2aaf::audio::Pcm;
-use omf2aaf::session::{Envelope, Session};
+use timelines::audio::Pcm;
+use timelines::session::{Envelope, Session};
 
 /// What the audio thread plays: a snapshot of the session with decoded audio.
 pub struct Mix {
@@ -25,7 +25,7 @@ pub struct ClipMix {
     pub start: f64,
     pub end: f64,
     pub offset: f64,
-    pub clip: omf2aaf::session::Clip,
+    pub clip: timelines::session::Clip,
     /// Per track channel: the decoded file and which of its channels to play.
     pub sources: Vec<Option<(Arc<Pcm>, usize)>>,
 }
@@ -310,13 +310,13 @@ fn render(sh: &Shared, rate: f64, out: &mut [[f32; 2]]) {
 mod tests {
     use super::*;
 
-    /// Plays the session of the OMF/AAF in OMF2AAF_TEST_FILE offline and checks the mix.
+    /// Plays the session of the OMF/AAF in TIMELINES_TEST_FILE offline and checks the mix.
     #[test]
     fn renders_session() {
-        let Ok(path) = std::env::var("OMF2AAF_TEST_FILE") else { return };
-        let p = omf2aaf::read_any(path.as_ref()).unwrap();
-        let s = Session::build(&p, omf2aaf::session::compositions(&p)[0].0);
-        let pcm: Vec<Option<Arc<Pcm>>> = s.files.iter().map(|f| omf2aaf::audio::load(f).ok().map(Arc::new)).collect();
+        let Ok(path) = std::env::var("TIMELINES_TEST_FILE") else { return };
+        let p = timelines::read_any(path.as_ref()).unwrap();
+        let s = Session::build(&p, timelines::session::compositions(&p)[0].0);
+        let pcm: Vec<Option<Arc<Pcm>>> = s.files.iter().map(|f| timelines::audio::load(f).ok().map(Arc::new)).collect();
         let sh = Shared {
             playing: AtomicBool::new(true),
             looping: AtomicBool::new(false),

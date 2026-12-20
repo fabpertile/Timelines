@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/omf2aaf", "crates/omf2aaf-app"]
+members = ["crates/timelines", "crates/timelines-app"]
 
 [workspace.package]
 version = "0.9.0"

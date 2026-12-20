@@ -231,9 +231,9 @@ pub fn setup(ctx: &egui::Context) -> ThemePreference {
 fn settings_path() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
     Some(if cfg!(target_os = "macos") {
-        home.join("Library/Application Support/OMF AAF Viewer/settings.txt")
+        home.join("Library/Application Support/Timelines/settings.txt")
     } else {
-        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or(home.join(".config")).join("omf2aaf/settings.txt")
+        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or(home.join(".config")).join("timelines/settings.txt")
     })
 }
 
@@ -247,7 +247,7 @@ fn old_settings() -> Option<String> {
 }
 
 fn load_pref() -> ThemePreference {
-    if let Ok(t) = std::env::var("OMF2AAF_THEME") {
+    if let Ok(t) = std::env::var("TIMELINES_THEME") {
         return parse_pref(&t);
     }
     settings_path()

@@ -1,4 +1,4 @@
-//! OMF AAF Viewer: a desktop app to view and play OMF and AAF files and convert OMFs to AAF.
+//! Timelines: a desktop app to view and play OMF and AAF files and convert OMFs to AAF.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -94,7 +94,7 @@ impl eframe::App for App {
                     ui.add_space(2.0);
                     ui.vertical(|ui| {
                         ui.spacing_mut().item_spacing.y = 0.0;
-                        ui.label(egui::RichText::new("OMF AAF Viewer").font(theme::semibold(15.0)).color(p.text));
+                        ui.label(egui::RichText::new("Timelines").font(theme::semibold(15.0)).color(p.text));
                         ui.label(egui::RichText::new("Viewer, player and converter").size(11.0).color(p.text_faint));
                     });
                     ui.add_space(18.0);
@@ -163,7 +163,7 @@ fn main() -> eframe::Result<()> {
     mac_open::install();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("OMF AAF Viewer")
+            .with_title("Timelines")
             // macOS: keep the window title (Mission Control, the Window menu) but hide the
             // title bar, letting the content run underneath the traffic lights.
             .with_title_shown(false)
@@ -174,5 +174,5 @@ fn main() -> eframe::Result<()> {
             .with_drag_and_drop(true),
         ..Default::default()
     };
-    eframe::run_native("OMF AAF Viewer", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native("Timelines", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

@@ -2,7 +2,7 @@
 //! into AAF files that DAWs such as Nuendo, Pro Tools and Logic can import.
 //!
 //! ```no_run
-//! let report = omf2aaf::convert_file("edit.omf".as_ref(), "edit.aaf".as_ref()).unwrap();
+//! let report = timelines::convert_file("edit.omf".as_ref(), "edit.aaf".as_ref()).unwrap();
 //! println!("{} tracks, {} clips", report.tracks, report.clips);
 //! ```
 
@@ -113,7 +113,7 @@ pub fn default_output(input: &Path) -> PathBuf {
     input.with_extension("aaf")
 }
 
-/// Human readable summary of a project (used by `omf2aaf --dump`).
+/// Human readable summary of a project (used by `timelines --dump`).
 pub fn describe(p: &model::Project) -> String {
     use model::*;
     use std::fmt::Write;

@@ -2,10 +2,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-omf2aaf - convert OMF files to AAF
+timelines - convert OMF files to AAF
 
 USAGE:
-    omf2aaf [OPTIONS] <FILE.omf>...
+    timelines [OPTIONS] <FILE.omf>...
 
 Each input is written next to itself with an .aaf extension unless -o is given.
 
@@ -60,10 +60,10 @@ fn main() -> ExitCode {
             eprintln!("--compare needs exactly two files");
             return ExitCode::from(2);
         }
-        let open = |p: &PathBuf| omf2aaf::open_session(p).map_err(|e| format!("{}: {e}", p.display()));
+        let open = |p: &PathBuf| timelines::open_session(p).map_err(|e| format!("{}: {e}", p.display()));
         return match (open(&inputs[0]), open(&inputs[1])) {
             (Ok(a), Ok(b)) => {
-                let c = omf2aaf::check::compare(&a, &b, 0.001);
+                let c = timelines::check::compare(&a, &b, 0.001);
                 println!("{}: {} tracks, {} clips\n{}: {} tracks, {} clips", inputs[0].display(), c.tracks.0, c.clips.0, inputs[1].display(), c.tracks.1, c.clips.1);
                 print!("{}", c.to_text());
                 if c.is_same() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
@@ -78,14 +78,14 @@ fn main() -> ExitCode {
     }
     for input in &inputs {
         if check || export_dir.is_some() {
-            match omf2aaf::open_session(input) {
+            match timelines::open_session(input) {
                 Err(e) => {
                     eprintln!("{}: {e}", input.display());
                     failed += 1;
                 }
                 Ok(s) => {
                     if check {
-                        let r = omf2aaf::check::media_check(&s, true);
+                        let r = timelines::check::media_check(&s, true);
                         println!("{}", input.display());
                         print!("{}", r.to_text());
                         if r.problems() > 0 {
@@ -94,8 +94,8 @@ fn main() -> ExitCode {
                     }
                     if let Some(dir) = &export_dir {
                         let dir = if inputs.len() > 1 { dir.join(input.file_stem().unwrap_or_default()) } else { dir.clone() };
-                        let o = omf2aaf::export::ExportOptions { mode: if clips { omf2aaf::export::Mode::Clips } else { omf2aaf::export::Mode::Tracks }, bits };
-                        match omf2aaf::export::export(&s, &dir, &o) {
+                        let o = timelines::export::ExportOptions { mode: if clips { timelines::export::Mode::Clips } else { timelines::export::Mode::Tracks }, bits };
+                        match timelines::export::export(&s, &dir, &o) {
                             Ok(r) => {
                                 println!("{}: wrote {} WAV file{} to {}", input.display(), r.files.len(), if r.files.len() == 1 { "" } else { "s" }, dir.display());
                                 for n in &r.notes {
@@ -113,8 +113,8 @@ fn main() -> ExitCode {
             continue;
         }
         if dump {
-            match omf2aaf::read_any(input) {
-                Ok(p) => print!("{}", omf2aaf::describe(&p)),
+            match timelines::read_any(input) {
+                Ok(p) => print!("{}", timelines::describe(&p)),
                 Err(e) => {
                     eprintln!("{}: {e}", input.display());
                     failed += 1;
@@ -127,14 +127,14 @@ fn main() -> ExitCode {
                 o.join(input.file_name().unwrap()).with_extension("aaf")
             }
             Some(o) => o.clone(),
-            None => omf2aaf::default_output(input),
+            None => timelines::default_output(input),
         };
         if out.exists() && !force {
             eprintln!("{}: {} already exists (use --force to overwrite)", input.display(), out.display());
             failed += 1;
             continue;
         }
-        match omf2aaf::convert_file(input, &out) {
+        match timelines::convert_file(input, &out) {
             Ok(r) => {
                 println!(
                     "{} -> {}\n  sequence \"{}\": {} audio tracks, {} clips, {} fades, {} clip gain changes, {} embedded / {} external / {} missing audio files",

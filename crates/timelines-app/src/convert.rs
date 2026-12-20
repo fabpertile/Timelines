@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 enum Status {
     Waiting,
     Converting,
-    Done(omf2aaf::Report),
+    Done(timelines::Report),
     Failed(String),
 }
 
@@ -116,7 +116,7 @@ impl Converter {
                 let Some((i, input)) = next else { break };
                 ctx.request_repaint();
                 let out = output_for(&input, folder.as_deref(), replace);
-                let status = match omf2aaf::convert_file(&input, &out) {
+                let status = match timelines::convert_file(&input, &out) {
                     Ok(r) => Status::Done(r),
                     Err(e) => Status::Failed(e.to_string()),
                 };
