@@ -1,0 +1,98 @@
+name: Build Mac app
+on:
+  push:
+    branches: [main]
+    tags: ["v*", "[0-9]*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test -p omf2aaf
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Developer ID signing, only when the repository has the certificate secrets.
+      # Without them the build falls back to ad-hoc signing, as before.
+      - name: Import signing certificate
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERT_P12_BASE64" ]; then
+            echo "No MACOS_CERT_P12_BASE64 secret: the app will be signed ad hoc."
+            exit 0
+          fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -base64 24)
+          P12="$RUNNER_TEMP/cert.p12"
+          fail() { echo "::error::$1"; rm -f "$P12"; exit 1; }
+
+          # Check the secret before handing it to the keychain, so a bad secret gives a clear message.
+          printf '%s' "$MACOS_CERT_P12_BASE64" | tr -d ' \r\n' | base64 --decode > "$P12" \
+            || fail "MACOS_CERT_P12_BASE64 is not valid base64. Make it with: base64 -i cert.p12 | pbcopy"
+          echo "Decoded .p12: $(wc -c < "$P12" | tr -d ' ') bytes"
+          [ -s "$P12" ] || fail "MACOS_CERT_P12_BASE64 decodes to an empty file."
+          if [ -z "$MACOS_CERT_PASSWORD" ]; then
+            echo "::warning::MACOS_CERT_PASSWORD is empty."
+          fi
+          OPENSSL=$(command -v /opt/homebrew/opt/openssl@3/bin/openssl || command -v openssl)
+          for extra in "" "-legacy"; do
+            if CERTS=$("$OPENSSL" pkcs12 $extra -in "$P12" -passin env:MACOS_CERT_PASSWORD -nokeys 2>/dev/null); then
+              echo "Certificates in the .p12:"; echo "$CERTS" | grep -E '^subject=' || true
+              KEYS=$("$OPENSSL" pkcs12 $extra -in "$P12" -passin env:MACOS_CERT_PASSWORD -nocerts -nodes 2>/dev/null | grep -c 'PRIVATE KEY-----' || true)
+              echo "Private keys in the .p12: $((KEYS / 2))"
+              [ "$KEYS" -gt 0 ] || fail "The .p12 has no private key. In Keychain Access, expand the certificate so its key shows and export the certificate (not just the key or the bare certificate)."
+              echo "$CERTS" | grep -q 'BEGIN CERTIFICATE' \
+                || fail "The .p12 holds only a private key, no certificate. In Keychain Access open My Certificates, right-click the 'Developer ID Application' certificate itself (not the key under it) and export that."
+              echo "$CERTS" | grep -q 'Developer ID Application' \
+                || fail "The .p12 has no 'Developer ID Application' certificate."
+              break
+            fi
+            [ -n "$extra" ] && echo "::warning::OpenSSL could not open the .p12 (wrong MACOS_CERT_PASSWORD?). Trying the keychain anyway."
+          done
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN" || fail "Could not create the keychain."
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN" || fail "Could not unlock the keychain."
+          security import "$P12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN" \
+            || fail "The keychain would not import the .p12. Check MACOS_CERT_PASSWORD matches the password set when exporting."
+          rm -f "$P12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null \
+            || fail "Could not allow codesign to use the key."
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep -m1 '"Developer ID Application' | sed -E 's/.*"(.*)".*/\1/')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No 'Developer ID Application' identity in the .p12. Export the certificate together with its private key."
+            security find-identity -v "$KEYCHAIN"
+            exit 1
+          fi
+          echo "Signing identity: $IDENTITY"
+          echo "MACOS_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+      - name: Build, sign and notarise
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: scripts/build-mac-app.sh
+      - name: Remove signing keychain
+        if: always()
+        run: |
+          if [ -n "${SIGNING_KEYCHAIN:-}" ]; then security delete-keychain "$SIGNING_KEYCHAIN" || true; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OMF-AAF-Viewer-mac
+          path: |
+            dist/*.zip
+            dist/omf2aaf
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*.zip

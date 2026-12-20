@@ -1,0 +1,235 @@
+//! Convert OMF Interchange 2.0 files (as exported by Adobe Premiere Pro, Avid and others)
+//! into AAF files that DAWs such as Nuendo, Pro Tools and Logic can import.
+//!
+//! ```no_run
+//! let report = omf2aaf::convert_file("edit.omf".as_ref(), "edit.aaf".as_ref()).unwrap();
+//! println!("{} tracks, {} clips", report.tracks, report.clips);
+//! ```
+
+pub mod aaf;
+pub mod aaf_read;
+pub mod bento;
+pub mod model;
+pub mod omf;
+pub mod prepare;
+pub mod session;
+pub mod audio;
+
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug)]
+pub enum Error {
+    Io(std::io::Error),
+    NotOmf(String),
+    Corrupt(String),
+    Unsupported(String),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::Io(e) => write!(f, "{e}"),
+            Error::NotOmf(m) => write!(f, "not an OMF file: {m}"),
+            Error::Corrupt(m) => write!(f, "damaged OMF file: {m}"),
+            Error::Unsupported(m) => write!(f, "{m}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Error::Io(e)
+    }
+}
+
+/// What a conversion produced.
+#[derive(Debug, Clone, Default)]
+pub struct Report {
+    pub output: PathBuf,
+    pub sequence: String,
+    pub tracks: usize,
+    pub clips: usize,
+    pub fades: usize,
+    pub gain_changes: usize,
+    pub embedded_files: usize,
+    pub external_files: usize,
+    pub missing_files: usize,
+    pub warnings: Vec<String>,
+}
+
+fn count(seg: &model::Segment, r: &mut Report) {
+    use model::Segment::*;
+    match seg {
+        Sequence { items, .. } => items.iter().for_each(|s| count(s, r)),
+        SourceClip { .. } => r.clips += 1,
+        Gain { input, .. } => {
+            r.gain_changes += 1;
+            count(input, r)
+        }
+        Transition { .. } => r.fades += 1,
+        _ => {}
+    }
+}
+
+/// Reads an OMF file into the format-neutral model.
+pub fn read_omf(input: &Path) -> Result<model::Project, Error> {
+    omf::OmfFile::open(input)?.to_project()
+}
+
+/// Converts one OMF file to AAF.
+pub fn convert_file(input: &Path, output: &Path) -> Result<Report, Error> {
+    let project = read_omf(input)?;
+    aaf::write(&project, output)?;
+    let mut r = Report { output: output.to_path_buf(), sequence: project.name.clone(), ..Default::default() };
+    for m in &project.mobs {
+        match &m.kind {
+            model::MobKind::Composition => {
+                for s in &m.slots {
+                    if s.segment.kind() == model::MediaKind::Sound {
+                        r.tracks += 1;
+                        count(&s.segment, &mut r);
+                    }
+                }
+            }
+            model::MobKind::File { essence, .. } => match essence {
+                model::Essence::Embedded { .. } | model::Essence::AafStream { .. } => r.embedded_files += 1,
+                model::Essence::External { .. } => r.external_files += 1,
+                model::Essence::Missing => r.missing_files += 1,
+            },
+            model::MobKind::Master => {}
+        }
+    }
+    r.warnings = project.warnings;
+    Ok(r)
+}
+
+/// The output path used when none is given: same folder and name, `.aaf` extension.
+pub fn default_output(input: &Path) -> PathBuf {
+    input.with_extension("aaf")
+}
+
+/// Human readable summary of a project (used by `omf2aaf --dump`).
+pub fn describe(p: &model::Project) -> String {
+    use model::*;
+    use std::fmt::Write;
+    fn hex(id: &MobId) -> String {
+        id.0[16..].iter().map(|b| format!("{b:02x}")).collect()
+    }
+    fn lvl(l: &Level) -> String {
+        match l {
+            Level::Constant(r) => format!("{:+.2} dB", 20.0 * r.as_f64().max(1e-9).log10()),
+            Level::Varying { points, .. } => format!(
+                "envelope [{}]",
+                points
+                    .iter()
+                    .map(|c| format!("{:.3}:{:+.1}dB", c.time.as_f64(), 20.0 * c.value.as_f64().max(1e-9).log10()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        }
+    }
+    fn seg(s: &Segment, pos: i64, ind: usize, names: &std::collections::HashMap<MobId, String>, out: &mut String) {
+        let pad = " ".repeat(ind);
+        match s {
+            Segment::Sequence { items, .. } => {
+                let mut t = pos;
+                for it in items {
+                    if let Segment::Transition { length, .. } = it {
+                        t -= length;
+                    }
+                    seg(it, t, ind, names, out);
+                    if !matches!(it, Segment::Transition { .. }) {
+                        t += it.length();
+                    }
+                }
+            }
+            Segment::Filler { length, .. } => {
+                let _ = writeln!(out, "{pad}@{pos:>10}  gap      len {length}");
+            }
+            Segment::SourceClip { length, start, mob, slot, .. } => {
+                let n = names.get(mob).cloned().unwrap_or_else(|| hex(mob));
+                let _ = writeln!(out, "{pad}@{pos:>10}  clip     len {length} from {start} of \"{n}\" ch {slot}");
+            }
+            Segment::Gain { level, input, .. } => {
+                let _ = writeln!(out, "{pad}@{pos:>10}  gain     {}", lvl(level));
+                seg(input, pos, ind + 2, names, out);
+            }
+            Segment::Transition { length, cut_point, .. } => {
+                let _ = writeln!(out, "{pad}@{pos:>10}  fade     len {length} cut {cut_point}");
+            }
+            Segment::Channels { inputs, .. } => {
+                let _ = writeln!(out, "{pad}@{pos:>10}  {} channels", inputs.len());
+                for i in inputs {
+                    seg(i, pos, ind + 2, names, out);
+                }
+            }
+            Segment::Timecode { start, fps, drop, .. } => {
+                let _ = writeln!(out, "{pad}            timecode start {start} @ {fps} fps{}", if *drop { " DF" } else { "" });
+            }
+        }
+    }
+    let names: std::collections::HashMap<MobId, String> =
+        p.mobs.iter().filter_map(|m| m.name.clone().map(|n| (m.id, n))).collect();
+    let mut out = String::new();
+    for m in &p.mobs {
+        match &m.kind {
+            MobKind::Composition => {
+                let _ = writeln!(out, "SEQUENCE \"{}\"", m.name.clone().unwrap_or_default());
+                for s in &m.slots {
+                    let _ = writeln!(
+                        out,
+                        "  track {} \"{}\" ({}/{} edit rate)",
+                        s.id,
+                        s.name.clone().unwrap_or_default(),
+                        s.edit_rate.num,
+                        s.edit_rate.den
+                    );
+                    seg(&s.segment, 0, 4, &names, &mut out);
+                }
+            }
+            MobKind::File { descriptor: d, essence, .. } => {
+                let e = match essence {
+                    Essence::Embedded { value, .. } => format!("embedded {} bytes", value.len()),
+                    Essence::AafStream { stream, .. } => format!("embedded in {stream}"),
+                    Essence::External { url } => format!("external {url}"),
+                    Essence::Missing => "MISSING".into(),
+                };
+                let _ = writeln!(
+                    out,
+                    "FILE \"{}\" {:?} {} ch {} bit {} Hz, {} samples, {e}",
+                    m.name.clone().unwrap_or_default(),
+                    d.container,
+                    d.channels,
+                    d.bits,
+                    d.sample_rate.as_f64(),
+                    d.length
+                );
+            }
+            MobKind::Master => {}
+        }
+    }
+    for w in &p.warnings {
+        let _ = writeln!(out, "NOTE: {w}");
+    }
+    out
+}
+
+/// Reads an AAF file into the format-neutral model.
+pub fn read_aaf(input: &Path) -> Result<model::Project, Error> {
+    aaf_read::AafFile::open(input)?.to_project()
+}
+
+/// Reads an OMF or AAF file, deciding by its contents.
+pub fn read_any(input: &Path) -> Result<model::Project, Error> {
+    let mut head = [0u8; 8];
+    use std::io::Read;
+    let n = std::fs::File::open(input)?.read(&mut head)?;
+    if n == 8 && head == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
+        read_aaf(input)
+    } else {
+        read_omf(input)
+    }
+}

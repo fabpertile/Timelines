@@ -1,0 +1,5 @@
+target/
+dist/
+*.omf
+*.aaf
+.DS_Store

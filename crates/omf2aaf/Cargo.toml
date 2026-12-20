@@ -1,0 +1,17 @@
+[package]
+name = "omf2aaf"
+description = "Convert OMF 2.0 interchange files (e.g. from Adobe Premiere) to AAF"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "omf2aaf"
+path = "src/main.rs"
+
+[dependencies]
+cfb = "0.17"
+uuid = { version = "1", features = ["v4"] }
