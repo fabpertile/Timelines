@@ -14,6 +14,8 @@ pub mod omf;
 pub mod prepare;
 pub mod session;
 pub mod audio;
+pub mod check;
+pub mod export;
 
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -232,4 +234,14 @@ pub fn read_any(input: &Path) -> Result<model::Project, Error> {
     } else {
         read_omf(input)
     }
+}
+
+/// Reads a file and builds the session of its main composition (the edit itself).
+pub fn open_session(input: &Path) -> Result<session::Session, Error> {
+    let p = read_any(input)?;
+    let comps = session::compositions(&p);
+    let Some((idx, _)) = comps.first() else {
+        return Err(Error::Unsupported("the file has no sequence".into()));
+    };
+    Ok(session::Session::build(&p, *idx))
 }

@@ -10,6 +10,7 @@ mod player;
 mod prep;
 mod tc;
 mod theme;
+mod tools;
 mod viewer;
 
 use eframe::egui;

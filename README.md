@@ -21,6 +21,14 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
     changed. Every copy is read back and checked against the original (same tracks, clips and
     sources, positions within a frame) before it is kept; if the check fails nothing is saved.
     For an OMF, convert it to AAF first to use the removal options.
+  * **Tools** (menu in the viewer): **Export tracks as WAV…** writes one WAV per track from the
+    start of the timeline with clip gain, fades and automation applied; **Export clips as WAV…**
+    writes the untouched source audio of every clip (16, 24 or 32 bit). **Media check…** lists
+    every audio file with what is wrong with it: offline, a linked file that is missing, audio that
+    cannot be decoded, a sample rate or length that disagrees with the file's description, or a
+    clip that runs past the end of its audio. **Compare with another file…** shows the clip-by-clip
+    differences (start, length, offset, gain, fades, names, timecode) between the open file and a
+    second OMF or AAF, for example an OMF and the AAF made from it; the list can be saved as CSV.
   * **Batch convert to AAF**: drop OMF files (or folders of them) on the window, or click
     **Add OMF files…**, choose where the AAFs go, then press **Convert**. Files are converted one
     after another and each row shows what was carried over. Dropping several OMFs at once opens
@@ -34,6 +42,9 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
   omf2aaf edit.omf                      # writes edit.aaf next to it
   omf2aaf -o ~/AAFs *.omf               # batch into a folder
   omf2aaf --dump edit.omf               # list the tracks and clips without converting
+  omf2aaf --export-wav ~/WAV edit.omf   # one WAV per track (add --clips for one per clip, --bits 16|24|32)
+  omf2aaf --check edit.omf              # check that the audio is present, readable and long enough
+  omf2aaf --compare edit.omf edit.aaf   # clip-by-clip differences (exit status 1 if there are any)
   ```
 
 * **`omf2aaf` library crate**: `omf2aaf::convert_file(input, output)` for use from other Rust code.

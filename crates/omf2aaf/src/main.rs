@@ -12,7 +12,13 @@ Each input is written next to itself with an .aaf extension unless -o is given.
 OPTIONS:
     -o, --output <PATH>   Output file (one input) or folder (several inputs)
     -f, --force           Overwrite existing AAF files
-        --dump            Print the tracks and clips found in the OMF instead of converting
+        --dump            Print the tracks and clips found in the file instead of converting
+        --export-wav <DIR>  Write the audio as WAV files into DIR: one per track (default,
+                          rendered with gain and fades) or one per clip (--clips)
+        --clips           With --export-wav: one untouched WAV per clip
+        --bits <16|24|32> With --export-wav: sample size (default 24)
+        --check           Check the audio files of each input (missing, undecodable, too short)
+        --compare         Compare exactly two files (OMF or AAF) clip by clip
     -h, --help            Show this help
 ";
 
@@ -21,6 +27,11 @@ fn main() -> ExitCode {
     let mut output: Option<PathBuf> = None;
     let mut force = false;
     let mut dump = false;
+    let mut export_dir: Option<PathBuf> = None;
+    let mut clips = false;
+    let mut bits = 24u16;
+    let mut check = false;
+    let mut compare = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
@@ -31,6 +42,11 @@ fn main() -> ExitCode {
             "-o" | "--output" => output = args.next().map(PathBuf::from),
             "-f" | "--force" => force = true,
             "--dump" => dump = true,
+            "--export-wav" => export_dir = args.next().map(PathBuf::from),
+            "--clips" => clips = true,
+            "--bits" => bits = args.next().and_then(|b| b.parse().ok()).unwrap_or(24),
+            "--check" => check = true,
+            "--compare" => compare = true,
             _ => inputs.push(PathBuf::from(a)),
         }
     }
@@ -39,7 +55,63 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     let mut failed = 0;
+    if compare {
+        if inputs.len() != 2 {
+            eprintln!("--compare needs exactly two files");
+            return ExitCode::from(2);
+        }
+        let open = |p: &PathBuf| omf2aaf::open_session(p).map_err(|e| format!("{}: {e}", p.display()));
+        return match (open(&inputs[0]), open(&inputs[1])) {
+            (Ok(a), Ok(b)) => {
+                let c = omf2aaf::check::compare(&a, &b, 0.001);
+                println!("{}: {} tracks, {} clips\n{}: {} tracks, {} clips", inputs[0].display(), c.tracks.0, c.clips.0, inputs[1].display(), c.tracks.1, c.clips.1);
+                print!("{}", c.to_text());
+                if c.is_same() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+            }
+            (a, b) => {
+                for e in [a.err(), b.err()].into_iter().flatten() {
+                    eprintln!("{e}");
+                }
+                ExitCode::FAILURE
+            }
+        };
+    }
     for input in &inputs {
+        if check || export_dir.is_some() {
+            match omf2aaf::open_session(input) {
+                Err(e) => {
+                    eprintln!("{}: {e}", input.display());
+                    failed += 1;
+                }
+                Ok(s) => {
+                    if check {
+                        let r = omf2aaf::check::media_check(&s, true);
+                        println!("{}", input.display());
+                        print!("{}", r.to_text());
+                        if r.problems() > 0 {
+                            failed += 1;
+                        }
+                    }
+                    if let Some(dir) = &export_dir {
+                        let dir = if inputs.len() > 1 { dir.join(input.file_stem().unwrap_or_default()) } else { dir.clone() };
+                        let o = omf2aaf::export::ExportOptions { mode: if clips { omf2aaf::export::Mode::Clips } else { omf2aaf::export::Mode::Tracks }, bits };
+                        match omf2aaf::export::export(&s, &dir, &o) {
+                            Ok(r) => {
+                                println!("{}: wrote {} WAV file{} to {}", input.display(), r.files.len(), if r.files.len() == 1 { "" } else { "s" }, dir.display());
+                                for n in &r.notes {
+                                    println!("  note: {n}");
+                                }
+                            }
+                            Err(e) => {
+                                eprintln!("{}: {e}", input.display());
+                                failed += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         if dump {
             match omf2aaf::read_any(input) {
                 Ok(p) => print!("{}", omf2aaf::describe(&p)),

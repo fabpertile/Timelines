@@ -72,6 +72,7 @@ pub struct Viewer {
     status: String,
     show_diag: bool,
     prep: crate::prep::Prep,
+    tools: crate::tools::Tools,
     scrubbing: bool,
     fit_next: bool,
 }
@@ -109,6 +110,7 @@ impl Viewer {
             status,
             show_diag: false,
             prep: Default::default(),
+            tools: Default::default(),
             scrubbing: false,
             fit_next: true,
         }
@@ -403,6 +405,12 @@ impl Viewer {
     pub fn ui(&mut self, root: &mut egui::Ui) {
         let ctx = root.ctx().clone();
         self.poll();
+        if let Some(msg) = self.tools.poll(&ctx) {
+            self.status = msg;
+        }
+        if let Some(busy) = self.tools.busy {
+            self.status = busy.into();
+        }
         if self.playing() {
             ctx.request_repaint();
         }
@@ -432,6 +440,9 @@ impl Viewer {
                     if ui.add_enabled(has, egui::Button::new("Prepare file…")).clicked() {
                         self.prep.open = !self.prep.open;
                     }
+                    ui.add_enabled_ui(has, |ui| {
+                        ui.menu_button("Tools", |ui| self.tools.menu(ui, self.session.as_ref(), &ctx));
+                    });
                     if ui.add_enabled(has, egui::Button::new("Clip report (CSV)")).clicked() {
                         self.clip_report();
                     }
@@ -695,6 +706,7 @@ impl Viewer {
             });
             self.show_diag = open;
         }
+        self.tools.windows(&ctx);
 
     }
 
