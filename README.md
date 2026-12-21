@@ -23,7 +23,7 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
     For an OMF, convert it to AAF first to use the removal options.
   * **Tools** (menu in the viewer): **Export tracks as WAV…** writes one WAV per track from the
     start of the timeline with clip gain, fades and automation applied; **Export clips as WAV…**
-    writes the untouched source audio of every clip (16, 24 or 32 bit). **Media check…** lists
+    writes the untouched source audio of every clip (16, 24 or 32 bit). **Media check…** also reports delivery problems (audio that is not 48 kHz 16/24 bit, nested sequences, clips without handles, text that did not decode cleanly), and the clip report has head and tail handle columns. It lists
     every audio file with what is wrong with it: offline, a linked file that is missing, audio that
     cannot be decoded, a sample rate or length that disagrees with the file's description, or a
     clip that runs past the end of its audio. **Compare with another file…** shows the clip-by-clip
