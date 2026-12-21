@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod convert;
+mod dialog;
 #[cfg(target_os = "macos")]
 mod mac_open;
 mod opened;
