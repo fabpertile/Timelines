@@ -44,6 +44,7 @@ mod class {
     pub const ROOT: &str = "b3b398a5-1c90-11d4-8053-080036210804";
     pub const HEADER: &str = "0d010101-0101-2f00-060e-2b3402060101";
     pub const IDENTIFICATION: &str = "0d010101-0101-3000-060e-2b3402060101";
+    pub const TAGGED_VALUE: &str = "0d010101-0101-3f00-060e-2b3402060101";
     pub const CONTENT: &str = "0d010101-0101-1800-060e-2b3402060101";
     pub const COMPOSITION_MOB: &str = "0d010101-0101-3500-060e-2b3402060101";
     pub const MASTER_MOB: &str = "0d010101-0101-3600-060e-2b3402060101";
@@ -407,6 +408,16 @@ impl Builder {
             };
             slots.push(self.slot(s, physical));
         }
+        let comments: Vec<Obj> = m
+            .comments
+            .iter()
+            .map(|(k, v)| {
+                let mut value = vec![0x4c];
+                value.extend_from_slice(&auid_le("01100200-0000-0000-060e-2b3401040101"));
+                value.extend_from_slice(&utf16z(v));
+                Obj::new(class::TAGGED_VALUE).data(0x5001, utf16z(k)).data(0x5003, value)
+            })
+            .collect();
         let mut o = Obj::new(class)
             .data(0x4401, m.id.0.to_vec())
             .prop(0x4403, Prop::Vector("Slots", slots))
@@ -414,6 +425,9 @@ impl Builder {
             .data(0x4405, now.to_vec());
         if let Some(n) = &m.name {
             o = o.data(0x4402, utf16z(n));
+        }
+        if !comments.is_empty() {
+            o = o.prop(0x4406, Prop::Vector("UserComments", comments));
         }
         match &m.kind {
             MobKind::Composition => {
@@ -614,13 +628,28 @@ pub fn write(project: &Project, out: &Path) -> Result<(), Error> {
         .data(0x3c08, utf16z(std::env::consts::OS))
         .data(0x3c09, Uuid::new_v4().to_bytes_le().to_vec());
 
+    let mut idents = Vec::new();
+    if let Some(o) = project.origin.as_ref().filter(|o| !o.product.is_empty() || !o.company.is_empty()) {
+        idents.push(
+            Obj::new(class::IDENTIFICATION)
+                .data(0x3c01, utf16z(&o.company))
+                .data(0x3c02, utf16z(&o.product))
+                .data(0x3c04, utf16z(&o.version))
+                .data(0x3c05, auid_le("7a6f6d66-3261-4166-8f00-6f6d66326162").to_vec())
+                .data(0x3c06, now.clone())
+                .data(0x3c08, utf16z(&o.platform))
+                .data(0x3c09, Uuid::new_v4().to_bytes_le().to_vec()),
+        );
+    }
+    idents.push(ident);
+
     let header = Obj::new(class::HEADER)
         .data(0x3b01, vec![0x49, 0x49])
         .data(0x3b02, now.clone())
         .prop(0x3b03, Prop::Strong("Content", content))
         .prop(0x3b04, Prop::StrongExisting("Dictionary"))
         .data(0x3b05, vec![1, 2])
-        .prop(0x3b06, Prop::Vector("IdentificationList", vec![ident]))
+        .prop(0x3b06, Prop::Vector("IdentificationList", idents))
         .data(0x3b07, u32le(1))
         .data(0x3b09, auid_le(def::OP_PATTERN_EDIT_PROTOCOL).to_vec());
 

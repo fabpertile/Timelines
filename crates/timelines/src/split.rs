@@ -118,6 +118,43 @@ fn fresh_id(from: &MobId, taken: &mut HashSet<MobId>) -> MobId {
     }
 }
 
+/// Production metadata chunks of a WAVE file (Broadcast WAV `bext`, `iXML`), to be kept on the
+/// mono files made from it.
+fn metadata_chunks(b: &[u8]) -> Vec<([u8; 4], Vec<u8>)> {
+    let mut out = Vec::new();
+    if b.len() < 12 || &b[..4] != b"RIFF" || &b[8..12] != b"WAVE" {
+        return out;
+    }
+    let mut i = 12;
+    while i + 8 <= b.len() {
+        let id: [u8; 4] = b[i..i + 4].try_into().unwrap();
+        let n = u32::from_le_bytes(b[i + 4..i + 8].try_into().unwrap()) as usize;
+        let end = (i + 8 + n).min(b.len());
+        if &id == b"bext" || &id == b"iXML" {
+            out.push((id, b[i + 8..end].to_vec()));
+        }
+        i = i + 8 + n + (n & 1);
+    }
+    out
+}
+
+/// Appends chunks after the data chunk of a WAVE file made by `encode_wav`.
+fn add_chunks(wav: &mut Vec<u8>, chunks: &[([u8; 4], Vec<u8>)]) {
+    if wav.len() & 1 == 1 {
+        wav.push(0);
+    }
+    for (id, d) in chunks {
+        wav.extend_from_slice(id);
+        wav.extend_from_slice(&(d.len() as u32).to_le_bytes());
+        wav.extend_from_slice(d);
+        if d.len() & 1 == 1 {
+            wav.push(0);
+        }
+    }
+    let riff = (wav.len() - 8) as u32;
+    wav[4..8].copy_from_slice(&riff.to_le_bytes());
+}
+
 fn split_files(p: &mut Project) -> (usize, usize) {
     let mut taken: HashSet<MobId> = p.mobs.iter().map(|m| m.id).collect();
     let mut made: Vec<Mob> = Vec::new();
@@ -150,11 +187,14 @@ fn split_files(p: &mut Project) -> (usize, usize) {
             }
         };
         let n = pcm.channels.len();
+        let chunks = audio::essence_bytes(essence).map(|b| metadata_chunks(&b)).unwrap_or_default();
         let bits = if matches!(descriptor.bits, 16 | 24 | 32) { descriptor.bits } else { 24 };
         let rate = pcm.rate.round().max(1.0) as u32;
         let mut ids = Vec::new();
         for (c, samples) in pcm.channels.iter().enumerate() {
-            let wav = encode_wav(std::slice::from_ref(samples), rate, bits);
+            let mut wav = encode_wav(std::slice::from_ref(samples), rate, bits);
+            let header = wav[..44.min(wav.len())].to_vec();
+            add_chunks(&mut wav, &chunks);
             let mut slot = m
                 .slots
                 .get(c.min(m.slots.len().saturating_sub(1)))
@@ -171,7 +211,7 @@ fn split_files(p: &mut Project) -> (usize, usize) {
                 kind: MobKind::File {
                     descriptor: AudioDescriptor {
                         container: AudioContainer::Wave,
-                        summary: wav[..44.min(wav.len())].to_vec(),
+                        summary: header,
                         sample_rate: Rational::new(rate as i32, 1),
                         length: samples.len() as i64,
                         channels: 1,
@@ -181,6 +221,7 @@ fn split_files(p: &mut Project) -> (usize, usize) {
                     locator: None,
                 },
                 slots: vec![slot],
+                comments: m.comments.clone(),
             });
         }
         map.push((m.id, descriptor.channels, m.clone(), ids));

@@ -22,7 +22,14 @@ fn slot(i: u32, seg: Segment) -> Slot {
 /// A project with one stereo file (left 0.5, right -0.25), a stereo track and a track that
 /// uses only the right channel.
 fn project() -> Project {
-    let wav = timelines::export::encode_wav(&[vec![0.5f32; FRAMES], vec![-0.25f32; FRAMES]], RATE as u32, 24);
+    project_with(Vec::new())
+}
+
+fn project_with(extra: Vec<u8>) -> Project {
+    let mut wav = timelines::export::encode_wav(&[vec![0.5f32; FRAMES], vec![-0.25f32; FRAMES]], RATE as u32, 24);
+    wav.extend_from_slice(&extra);
+    let riff = (wav.len() - 8) as u32;
+    wav[4..8].copy_from_slice(&riff.to_le_bytes());
     let file = Mob {
         id: id(1),
         name: Some("Stereo".into()),
@@ -32,8 +39,9 @@ fn project() -> Project {
             locator: None,
         },
         slots: vec![slot(1, clip(MobId::ZERO, 0)), slot(2, clip(MobId::ZERO, 0))],
+        comments: Vec::new(),
     };
-    let master = Mob { id: id(2), name: Some("Stereo".into()), kind: MobKind::Master, slots: vec![slot(1, clip(id(1), 1)), slot(2, clip(id(1), 2))] };
+    let master = Mob { id: id(2), name: Some("Stereo".into()), kind: MobKind::Master, slots: vec![slot(1, clip(id(1), 1)), slot(2, clip(id(1), 2))], comments: Vec::new() };
     let stereo = Segment::Channels { length: FRAMES as i64, inputs: vec![clip(id(2), 1), clip(id(2), 2)] };
     let comp = Mob {
         id: id(3),
@@ -43,8 +51,9 @@ fn project() -> Project {
             Slot { name: Some("Music".into()), ..slot(1, Segment::Sequence { kind: MediaKind::Sound, length: FRAMES as i64, items: vec![stereo] }) },
             slot(2, Segment::Sequence { kind: MediaKind::Sound, length: FRAMES as i64, items: vec![clip(id(2), 2)] }),
         ],
+        comments: vec![("Client".into(), "Ünïcode ✓".into())],
     };
-    Project { name: "Edit".into(), mobs: vec![comp, master, file], warnings: Vec::new() }
+    Project { origin: None, name: "Edit".into(), mobs: vec![comp, master, file], warnings: Vec::new() }
 }
 
 /// First sample of every channel of the file the clip reads from.
@@ -95,4 +104,44 @@ fn split_files_are_named_per_channel() {
     timelines::split::split_interleaved(&mut p).unwrap();
     let names: Vec<_> = p.mobs.iter().filter(|m| matches!(&m.kind, MobKind::File { .. })).map(|m| m.name.clone().unwrap()).collect();
     assert_eq!(names, vec!["Stereo_L".to_string(), "Stereo_R".to_string()]);
+}
+
+#[test]
+fn split_keeps_bext_and_ixml() {
+    let mut extra = Vec::new();
+    extra.extend_from_slice(b"bext");
+    extra.extend_from_slice(&6u32.to_le_bytes());
+    extra.extend_from_slice(b"hello!");
+    extra.extend_from_slice(b"iXML");
+    extra.extend_from_slice(&5u32.to_le_bytes());
+    extra.extend_from_slice(b"<a/>x");
+    extra.push(0);
+    let mut p = project_with(extra);
+    timelines::split::split_interleaved(&mut p).unwrap();
+    let mut n = 0;
+    for m in &p.mobs {
+        if let MobKind::File { essence, .. } = &m.kind {
+            let b = timelines::audio::essence_bytes(essence).unwrap();
+            let has = |tag: &[u8], body: &[u8]| b.windows(tag.len() + 4 + body.len()).any(|w| &w[..tag.len()] == tag && &w[tag.len() + 4..] == body);
+            assert!(has(b"bext", b"hello!") && has(b"iXML", b"<a/>x"), "chunks kept on {:?}", m.name);
+            assert_eq!(u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize, b.len() - 8, "RIFF size");
+            let pcm = timelines::audio::decode(&b, &timelines::session::MediaFile { name: "x".into(), locator: None, essence: essence.clone(), container: AudioContainer::Wave, rate: 48000.0, channels: 1, bits: 24, length: FRAMES as i64 }).unwrap();
+            assert_eq!((pcm.channels.len(), pcm.frames()), (1, FRAMES));
+            n += 1;
+        }
+    }
+    assert_eq!(n, 2);
+}
+
+#[test]
+fn comments_are_written() {
+    let p = project();
+    let dir = std::env::temp_dir().join(format!("tl-cmt-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("c.aaf");
+    timelines::aaf::write(&p, &out).unwrap();
+    if let Some(keep) = std::env::var_os("TL_KEEP_AAF") {
+        std::fs::copy(&out, keep).unwrap();
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }
