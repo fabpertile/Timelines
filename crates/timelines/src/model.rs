@@ -144,6 +144,9 @@ pub enum Essence {
     External { url: String },
     /// Audio stored inside an AAF file, in the named structured storage stream.
     AafStream { file: PathBuf, stream: String },
+    /// Audio held in memory (a file made by splitting an interleaved one); it is written into the
+    /// AAF, or into the media folder when linking.
+    Memory { data: std::sync::Arc<Vec<u8>> },
     /// Media we could not find; the AAF will reference it by name only.
     Missing,
 }

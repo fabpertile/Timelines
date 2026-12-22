@@ -80,6 +80,7 @@ type VideoProbe = Receiver<Result<timelines::video::VideoInfo, String>>;
 pub struct Viewer {
     path: Option<PathBuf>,
     link_media: bool,
+    split_media: bool,
     project: Option<Project>,
     comps: Vec<(usize, String)>,
     comp: usize,
@@ -126,6 +127,7 @@ impl Viewer {
         Viewer {
             path: None,
             link_media: false,
+            split_media: false,
             project: None,
             comps: Vec::new(),
             comp: 0,
@@ -424,7 +426,7 @@ impl Viewer {
         } else {
             timelines::Media::Embed
         };
-        self.status = match timelines::convert_file_with(path, out, &timelines::ConvertOptions { media }) {
+        self.status = match timelines::convert_file_with(path, out, &timelines::ConvertOptions { media, split_interleaved: self.split_media }) {
             Ok(r) => format!(
                 "Saved {}: {} tracks, {} clips, {} fades, {} clip gains",
                 out.file_name().unwrap_or_default().to_string_lossy(),
@@ -435,6 +437,10 @@ impl Viewer {
             ) + &match (&r.media_folder, r.linked_files) {
                 (Some(d), n) => format!(", {n} audio files linked in {}", d.display()),
                 _ => ", audio embedded".to_string(),
+            } + &if self.split_media {
+                format!(", {} extra track(s) and {} interleaved file(s) split to mono", r.tracks_split, r.files_split)
+            } else {
+                String::new()
             },
             Err(e) => format!("Conversion failed: {e}"),
         };
@@ -534,6 +540,7 @@ impl Viewer {
                     }
                     if is_omf {
                         ui.checkbox(&mut self.link_media, "Link media").on_hover_text("Write the audio to a media folder next to the AAF and link to it, instead of embedding it in the AAF");
+                        ui.checkbox(&mut self.split_media, "Split stereo").on_hover_text("Split interleaved (stereo) audio into mono files, with an extra track for each extra channel, for DAWs that cannot read interleaved files");
                     }
                     ui.add_space(8.0);
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {

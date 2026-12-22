@@ -109,6 +109,7 @@ enum Prop {
 
 enum StreamSource {
     Omf { path: std::path::PathBuf, value: bento::Value },
+    Bytes(std::sync::Arc<Vec<u8>>),
 }
 
 struct Obj {
@@ -425,7 +426,7 @@ impl Builder {
                     AudioContainer::Wave | AudioContainer::Pcm => (class::WAVE_DESCRIPTOR, 0x3801, def::CODEC_WAVE),
                 };
                 let container = match ess {
-                    Essence::Embedded { .. } => def::CONTAINER_AAF,
+                    Essence::Embedded { .. } | Essence::Memory { .. } => def::CONTAINER_AAF,
                     _ => def::CONTAINER_EXTERNAL,
                 };
                 let cw = self.weak_def(PID_CONTAINER_DEFS, container);
@@ -446,6 +447,12 @@ impl Builder {
                         0x2702,
                         Prop::Stream("Data", StreamSource::Omf { path: omf.clone(), value: value.clone() }),
                     );
+                    essence.push((m.id.0, e));
+                }
+                if let Essence::Memory { data } = ess {
+                    let e = Obj::new(class::ESSENCE_DATA)
+                        .data(0x2701, m.id.0.to_vec())
+                        .prop(0x2702, Prop::Stream("Data", StreamSource::Bytes(data.clone())));
                     essence.push((m.id.0, e));
                 }
             }
@@ -536,6 +543,7 @@ impl<F: std::io::Read + Write + Seek> Writer<'_, F> {
                     let n = mangle(name, pid, 32);
                     let mut s = self.cf.create_stream(format!("{base}/{n}"))?;
                     match src {
+                        StreamSource::Bytes(b) => s.write_all(b)?,
                         StreamSource::Omf { path, value } => {
                             let mut w = std::io::BufWriter::with_capacity(1 << 20, &mut s);
                             bento::copy_value(path, value, &mut w)?;

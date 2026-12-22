@@ -53,6 +53,7 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
   timelines edit.omf                      # writes edit.aaf next to it
   timelines -o ~/AAFs *.omf               # batch into a folder
   timelines --link-media edit.omf         # link the AAF to a 'edit Media' folder instead of embedding the audio
+  timelines --split edit.omf              # stereo becomes mono: extra tracks, one mono file per channel
   timelines --dump edit.omf               # list the tracks and clips without converting
   timelines --export-wav ~/WAV edit.omf   # one WAV per track (add --clips for one per clip, --bits 16|24|32)
   timelines --check edit.omf              # check that the audio is present, readable and long enough
@@ -62,6 +63,11 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
 * **Embedded or linked audio**: AAF export is self-contained by default. Choose **Link media** (viewer) or the
   Converter's link option (CLI: `--link-media[=DIR]`) to write the audio as WAV/AIFF files into a `<name> Media`
   folder next to the AAF and link to it. Keep the folder beside the AAF when moving it.
+* **Split stereo**: for DAWs that cannot read interleaved files. Tick **Split stereo** (viewer or Converter, CLI:
+  `--split`) when converting to AAF: every multichannel track becomes one mono track per channel (named `Track L`,
+  `Track R`, or `1`, `2`, `3` ...), and every interleaved audio file becomes one mono WAV per channel (`name_L`,
+  `name_R`). It works with both embedded and linked audio. A mono track that used one channel of a stereo file
+  keeps playing that channel, now from its own mono file.
 * **`timelines` library crate**: `timelines::convert_file(input, output)` or `convert_file_with` (with `ConvertOptions`) for use from other Rust code.
 
 Timelines started from the OMF to AAF converter and viewer in simurf/omf2aaf (MIT licence).
