@@ -24,10 +24,14 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
   * **Prepare file…** (in the viewer) saves a copy of the open file with any of: the start
     timecode and rate set in the viewer, clips snapped to the nearest frame (each off-frame clip is
     moved by changing the gap in front of it; clips with no gap in front are left alone), and,
-    for AAF files, video tracks, automation or clip gain removed. The original is never
+    for AAF files (and OMFs, which are converted to AAF as they are saved), video tracks, empty or
+    chosen tracks removed, tracks renamed, **track volume** automation removed, **clip volume** (clip
+    gain) removed, and **fades** removed. Removing fades takes out the fade in and out of every clip
+    next to a gap and shortens that gap by the same length, so each clip stays exactly where it was;
+    crossfades between clips that touch are kept. Fades can be combined with snapping (done as two
+    steps in one save). The original is never
     changed. Every copy is read back and checked against the original (same tracks, clips and
     sources, positions within a frame) before it is kept; if the check fails nothing is saved.
-    For an OMF, convert it to AAF first to use the removal options.
   * **Tools** (menu in the viewer): **Export tracks as WAV…** writes one Broadcast WAV (with its timecode position, so a DAW can place it) per track from the
     start of the timeline with clip gain, fades and automation applied; **Export clips as WAV…**
     writes the untouched source audio of every clip (16, 24 or 32 bit). **Media check…** also reports delivery problems (audio that is not 48 kHz 16/24 bit, nested sequences, clips without handles, text that did not decode cleanly), and the clip report has head and tail handle columns. It lists
