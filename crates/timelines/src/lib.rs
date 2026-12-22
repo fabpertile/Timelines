@@ -17,6 +17,7 @@ pub mod session;
 pub mod audio;
 pub mod check;
 pub mod export;
+pub mod video;
 
 use std::fmt;
 use std::path::{Path, PathBuf};

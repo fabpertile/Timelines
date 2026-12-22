@@ -14,6 +14,13 @@ AAF files that Nuendo and other DAWs can import. It is written in Rust with no r
     offsets, gain and fades; **Diagnostics** shows what was read from the file; **Link audio
     files…** points missing external audio at files on disk; **Convert to AAF…** converts the
     open OMF.
+  * **Open video…** (in the viewer, or drop a video on the window) adds a video to check sync against
+    the picture. A Video window shows the frame for the play position (following play, stop and
+    scrubbing), with the timeline timecode and the video's own timecode side by side. The video is
+    placed by its start timecode (or at the start of the timeline), its audio appears as a last, muted
+    lane with M and S, and an **Offset** in frames moves it against the session without touching any
+    file. **Set session start to video timecode** copies the video's start timecode and rate. Video is
+    read by ffmpeg and ffprobe, which ship inside the app (LGPL builds).
   * **Prepare file…** (in the viewer) saves a copy of the open file with any of: the start
     timecode and rate set in the viewer, clips snapped to the nearest frame (each off-frame clip is
     moved by changing the gap in front of it; clips with no gap in front are left alone), and,
