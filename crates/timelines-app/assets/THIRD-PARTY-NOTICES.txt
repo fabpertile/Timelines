@@ -483,7 +483,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 Timelines shows video with the unmodified ffmpeg and ffprobe programs from FFmpeg (https://ffmpeg.org),
 which it starts as separate programs. The Mac app carries FFmpeg 7.1.1 built from its source
 (git tag n7.1.1 at https://github.com/FFmpeg/FFmpeg) with only LGPL code. The Windows app carries an
-LGPL build of FFmpeg 7.1 from https://github.com/BtbN/FFmpeg-Builds; its licence and build information
+LGPL build of FFmpeg from https://github.com/BtbN/FFmpeg-Builds; its licence and build information
 are in this app's Licences folder. FFmpeg is licensed under the GNU Lesser General Public License,
 version 2.1 or later, reproduced below. FFmpeg is a trademark of Fabrice Bellard.
 

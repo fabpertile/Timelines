@@ -188,7 +188,7 @@ def main():
         "Timelines shows video with the unmodified ffmpeg and ffprobe programs from FFmpeg (https://ffmpeg.org),\n"
         "which it starts as separate programs. The Mac app carries FFmpeg 7.1.1 built from its source\n"
         "(git tag n7.1.1 at https://github.com/FFmpeg/FFmpeg) with only LGPL code. The Windows app carries an\n"
-        "LGPL build of FFmpeg 7.1 from https://github.com/BtbN/FFmpeg-Builds; its licence and build information\n"
+        "LGPL build of FFmpeg from https://github.com/BtbN/FFmpeg-Builds; its licence and build information\n"
         "are in this app's Licences folder. FFmpeg is licensed under the GNU Lesser General Public License,\n"
         "version 2.1 or later, reproduced below. FFmpeg is a trademark of Fabrice Bellard.\n\n")
     section("FFmpeg (the programs that read video)", ffmpeg_note + font_file(os.path.join(ROOT, "tools/licences/ffmpeg-LGPL-2.1.txt")))

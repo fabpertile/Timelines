@@ -7,12 +7,17 @@ set -euo pipefail
 
 PLATFORM=${1:?usage: fetch-ffmpeg-windows.sh <win64|winarm64> <output folder>}
 OUT=${2:?usage: fetch-ffmpeg-windows.sh <win64|winarm64> <output folder>}
-BRANCH=7.1   # the FFmpeg release series; BtbN rebuilds it as fixes land
 
 mkdir -p "$OUT"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-NAME="ffmpeg-n${BRANCH}-latest-${PLATFORM}-lgpl-${BRANCH}.zip"
+# The newest release series offered as a static LGPL build for this platform (not "-shared"),
+# else the master build.
+ASSETS=$(gh release view latest --repo BtbN/FFmpeg-Builds --json assets --jq '.assets[].name')
+echo "$ASSETS" | grep -- "-${PLATFORM}-" || true
+NAME=$(echo "$ASSETS" | grep -E "^ffmpeg-n[0-9.]+-latest-${PLATFORM}-lgpl-[0-9.]+\.zip$" | sort -V | tail -1 || true)
+[[ -n "$NAME" ]] || NAME=$(echo "$ASSETS" | grep -E "^ffmpeg-master-latest-${PLATFORM}-lgpl\.zip$" | head -1 || true)
+[[ -n "$NAME" ]] || { echo "No LGPL ffmpeg build for $PLATFORM found in BtbN/FFmpeg-Builds"; exit 1; }
 echo "Fetching $NAME..."
 gh release download latest --repo BtbN/FFmpeg-Builds --pattern "$NAME" --dir "$WORK"
 7z x -y -o"$WORK/x" "$WORK/$NAME" > /dev/null
