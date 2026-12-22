@@ -17,6 +17,8 @@ OPTIONS:
                           rendered with gain and fades) or one per clip (--clips)
         --clips           With --export-wav: one untouched WAV per clip
         --bits <16|24|32> With --export-wav: sample size (default 24)
+        --split           With --export-wav: one mono WAV per channel (name_L, name_R) instead of
+                          interleaved stereo files, for DAWs that cannot read interleaved files
         --link-media[=DIR]  Do not embed the audio: write it as WAV/AIFF files into DIR (default:
                           NAME Media, next to each AAF) and link the AAF to them
         --check           Check the audio files of each input (missing, undecodable, too short)
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
     let mut export_dir: Option<PathBuf> = None;
     let mut clips = false;
     let mut bits = 24u16;
+    let mut split = false;
     let mut check = false;
     let mut link: Option<Option<PathBuf>> = None;
     let mut compare = false;
@@ -47,6 +50,7 @@ fn main() -> ExitCode {
             "--dump" => dump = true,
             "--export-wav" => export_dir = args.next().map(PathBuf::from),
             "--clips" => clips = true,
+            "--split" => split = true,
             "--bits" => bits = args.next().and_then(|b| b.parse().ok()).unwrap_or(24),
             "--check" => check = true,
             "--link-media" => link = Some(None),
@@ -99,7 +103,7 @@ fn main() -> ExitCode {
                     }
                     if let Some(dir) = &export_dir {
                         let dir = if inputs.len() > 1 { dir.join(input.file_stem().unwrap_or_default()) } else { dir.clone() };
-                        let o = timelines::export::ExportOptions { mode: if clips { timelines::export::Mode::Clips } else { timelines::export::Mode::Tracks }, bits };
+                        let o = timelines::export::ExportOptions { mode: if clips { timelines::export::Mode::Clips } else { timelines::export::Mode::Tracks }, bits, split };
                         match timelines::export::export(&s, &dir, &o) {
                             Ok(r) => {
                                 println!("{}: wrote {} WAV file{} to {}", input.display(), r.files.len(), if r.files.len() == 1 { "" } else { "s" }, dir.display());
